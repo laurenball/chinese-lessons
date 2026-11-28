@@ -148,7 +148,7 @@ flowchart LR
 
 - A **Mac**. The reminders, background jobs and fallback voices are macOS features.
 - **Python 3.10 or newer** (`python3 --version`).
-- **[Claude Code](https://docs.claude.com/en/docs/claude-code)**, logged in (see below).
+- **Claude Code**, logged in with a Claude subscription (see [Claude](#claude) below).
 - For the default voice: **[Homebrew](https://brew.sh)** and about 1.5 GB of disk space.
   [uv](https://docs.astral.sh/uv/) is used if you have it.
 
@@ -165,18 +165,12 @@ cp config.example.json config.json    # optional: reminder times, voice, models
 **http://localhost:8643**, and the morning check. The first lesson takes a minute or two to write.
 `./uninstall.sh` stops the background jobs; your data stays in `data/`.
 
-### Claude: subscription or API key
+### Claude
 
-Every lesson, word or sentence explanation and writing check is one request to Claude, made through
-Claude Code.
-
-- **Recommended: a Claude subscription (Pro or Max).** Run `claude` once and log in with your claude.ai
-  account. Requests then count towards your plan's usage, with no extra cost.
-- **An Anthropic API key costs money for every request.** Claude Code also works with an
-  `ANTHROPIC_API_KEY`, which is billed per use by the Anthropic API, separately from any subscription. A
-  lesson every day plus every word you click adds up, so use a key only if you don't have a subscription, and
-  watch your usage in the [Anthropic console](https://console.anthropic.com). If you have both, make sure
-  `ANTHROPIC_API_KEY` isn't set where the app runs, or Claude Code will use the key instead of your plan.
+Lessons are written by Claude through Claude Code, using your Claude subscription (Pro or Max): run
+`claude` once and log in. Each lesson, explanation and writing check counts towards your plan's usage, with
+no extra cost. Claude Code can also run on an API key, but that's billed for every request, so it isn't
+recommended for daily use.
 
 `lesson_model` (empty means your Claude Code default) and `quick_model` (used for explanations; Sonnet by
 default, because accuracy with tones matters more than speed) are set in `config.json`. To use a different
