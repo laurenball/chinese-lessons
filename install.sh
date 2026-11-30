@@ -1,10 +1,10 @@
-#!/bin/zsh
+#!/bin/bash
 # Installs two background jobs (launchd):
 #   com.chinese.server — keeps the Chinese lesson page running at http://localhost:8643
 #   com.chinese.check  — every 30 min: makes today's lesson, shows the reminder
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
-PY="$(command -v python3)"
+PY="${PY:-$(command -v python3)}"  # setup.sh passes the Python it found
 LA="$HOME/Library/LaunchAgents"
 mkdir -p "$LA" "$DIR/data"
 
