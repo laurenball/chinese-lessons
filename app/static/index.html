@@ -183,7 +183,7 @@ function renderLesson() {
   const whoCls = s => /nǎinai|nainai|奶奶/i.test(s) ? 'nainai' : /xiǎoyǔ|xiaoyu|小雨/i.test(s) ? 'xiaoyu' : '';
   $('#main').innerHTML = `
     <div class="card ${modeCls}">
-      <div class="date">${esc(dateStr)}${S.date.length > 10 ? ' · extra #' + S.date.slice(11) : ''}</div>
+      <div class="date">${esc(dateStr)}${S.date.length > 10 ? ' · extra #' + S.date.slice(11) : ''}${L.level ? ' · ' + esc(L.level) : ''}</div>
       <h1>${esc(L.title.en)}</h1>
       <div class="py">${S.tones ? pyHTML(L.title.p) : esc(L.title.p)} <span class="hz">${esc(L.title.h)}</span></div>
       <p class="scene">${esc(L.scene_en)}</p>
@@ -380,8 +380,14 @@ function renderFinish() {
   const right = Object.values(S.quiz).filter(Boolean).length, answered = Object.keys(S.quiz).length, done = S.data.meta?.completed_at;
   const score = answered ? `${right}/${qs}` : null;
   el.innerHTML = `<h2>Today</h2><div class="stats"><div><b>${n}</b>marked</div><div><b>${answered ? right + '/' + qs : '–'}</b>questions</div><div><b>${S.data.writing ? '✓' : '–'}</b>speaking</div></div>
+    <div class="tools"><span class="hint">How was the level?</span>${[['hard', '😓 Too hard'], ['ok', '👍 Just right'], ['easy', '😴 Too easy']].map(([k, t]) =>
+      `<button class="btn ${S.data.meta?.feel === k ? 'on' : ''}" data-feel="${k}">${t}</button>`).join('')}</div>
     <div class="tools">${done ? '<span class="hint">✓ Done. 明天见 míng tiān jiàn, see you tomorrow!</span>' : '<button class="btn primary" id="done">Done</button>'}
       <button class="btn" id="another">🍵 Another one</button></div>`;
+  el.querySelectorAll('[data-feel]').forEach(b => b.onclick = async () => {
+    await api('/api/feel', { date: S.date, feel: b.dataset.feel });
+    S.data.meta.feel = b.dataset.feel; renderFinish();
+  });
   $('#another').onclick = async () => {
     try { if (!done) await api('/api/complete', { date: S.date, quiz_score: score }); const r = await api('/api/another', {}); scrollTo(0, 0); loadLesson(r.id); }
     catch (e) { alert(e.message); }

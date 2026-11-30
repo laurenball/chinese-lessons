@@ -22,8 +22,7 @@ DEFAULT_CONFIG = {
     "morning_hour": 7,
     "quiet_hour": 22,
     "snooze_minutes": 120,      # reminder repeats at most every 2 hours
-    "level": "beginner (HSK 1-2)",
-    "lines": "10-14",           # short lines per conversation; use "Another one" for more
+    "start_level": "HSK 1-2",    # where the level ladder starts; it then moves by itself (see LEVELS)
     "claude_path": shutil.which("claude") or next(
         (p for p in (str(Path.home() / ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude")
          if Path(p).exists()), "claude"),
@@ -87,6 +86,8 @@ def db():
     con = sqlite3.connect(DB_PATH, timeout=10)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    if "feel" not in [r[1] for r in con.execute("PRAGMA table_info(lessons)")]:
+        con.execute("ALTER TABLE lessons ADD COLUMN feel TEXT")  # too hard / just right / too easy
     return con
 
 
@@ -113,6 +114,9 @@ def ask_claude(prompt, system, model=""):
     if model:
         cmd += ["--model", model]
     env = dict(os.environ)
+    # Always use the Claude subscription Claude Code is logged in with, never pay-per-use API billing.
+    for key in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        env.pop(key, None)
     env["PATH"] = f"{Path(cfg['claude_path']).parent}:/opt/homebrew/bin:/usr/bin:/bin:" + env.get("PATH", "")
     out = subprocess.run(cmd, input=prompt, capture_output=True, text=True,
                          timeout=600, cwd=str(DATA), env=env)
@@ -144,7 +148,7 @@ Scenes: the teahouse in 人民公园, hotpot, buying vegetables, the 文殊院 t
 
 Language rules:
 - Simplified characters. Pinyin with tone marks, with a SPACE between every syllable even inside one word ("nǐ hǎo", "péng you", "xǐ huan"), the number of syllables matching the number of characters, with tone sandhi NOT applied in the spelling (write 不 as bù, 一 as yī, 你好 as nǐ hǎo) — but mention sandhi in notes when relevant.
-- Mostly HSK 1-2 vocabulary in short, natural spoken sentences. Introduce only 3-6 genuinely new useful words per lesson and repeat them.
+- Vocabulary and sentence length at the level given in each request, in natural spoken sentences. Introduce only 3-6 genuinely new useful words per lesson and repeat them.
 - Tokenise every line into WORDS (not single characters, unless a word is one character). Punctuation gets its own token with only "h".
 - Natural casual speech, not textbook. Use particles (吧, 呢, 啊, 嘛, 了) naturally.
 - Classical quotes: ONLY use famous, well-attested lines and quote the received text exactly. If not sure of the exact wording, choose a more famous line."""
@@ -190,7 +194,105 @@ def unknown_rate(con, n=10):
     return sum(r["marked"] for r in rows) / words if words else None
 
 
+# The level moves by itself, and deliberately slowly: a lesson that's too hard is worse than one a bit too easy.
+# The share of words marked only shows whether lessons fit the current level (they're written to fit it),
+# not that the level is mastered, so on its own it never moves the level up. The clearest signal is the
+# rating at the end of each lesson: too hard / just right / too easy.
+#
+# First CALIBRATION_DAYS of using the app, to find the right starting point quickly:
+#   up:   2 of the last 3 lessons at this level rated "too easy", none "too hard"
+#   down: the last lesson rated "too hard", or over DOWN_ABOVE of words marked in the last 2
+# After that (a step is months of work):
+#   up:   ALL of: at least the level's minimum days and UP_LESSONS worked lessons at this level; across the last
+#         15: under UP_BELOW of words marked, quiz answers at least 85% right, no "too hard" rating, and
+#         (if any writing was done) on average at most 1.5 corrections per answer
+#   down: 2 of the last 5 lessons rated "too hard", or over DOWN_ABOVE of words marked across the last 5
+# "Worked" lessons are ones finished, rated, or with a word marked; skimmed lessons don't count.
+LEVELS = [  # (name, what it means for the writer, number of short lines, minimum days at this level before moving up)
+    ("HSK 1", "absolute beginner (HSK 1): very short sentences, the most common words, lots of repetition", "8-10", 60),
+    ("HSK 1-2", "beginner (HSK 1-2): short natural sentences, mostly HSK 1-2 vocabulary", "10-14", 75),
+    ("HSK 2", "beginner (HSK 2): short sentences, all of HSK 2, simple 了 and 过", "12-14", 90),
+    ("HSK 2-3", "elementary (HSK 2-3): slightly longer sentences, some HSK 3 words, common complements", "12-16", 90),
+    ("HSK 3", "elementary (HSK 3): HSK 3 vocabulary, 把 and 被 now and then, more connected speech", "14-18", 120),
+    ("HSK 3-4", "lower intermediate (HSK 3-4): natural pace, some HSK 4 words and common chengyu", "16-20", 120),
+    ("HSK 4", "intermediate (HSK 4): natural speech, opinions and stories, chengyu and slang glossed", "18-22", 150),
+    ("HSK 5", "upper intermediate (HSK 5): natural speed and vocabulary, hardly any simplification", "20-24", 150),
+]
+UP_BELOW, DOWN_ABOVE = 0.07, 0.25
+CALIBRATION_DAYS, UP_LESSONS = 21, 30
+
+
+def current_level(con):
+    start = next((i for i, l in enumerate(LEVELS) if l[0] == config()["start_level"]), 0)
+    return int(get_state(con, "level", start))
+
+
+def _days_since(iso):
+    return (dt.date.today() - dt.date.fromisoformat(iso[:10])).days
+
+
+def update_level(con):
+    """Move at most one step up or down the ladder; see the rules above LEVELS."""
+    idx = current_level(con)
+    since = get_state(con, "level_since", "")
+    rows = [r for r in con.execute(
+        """SELECT l.created_at, l.word_count, l.completed_at, l.quiz_score, l.feel,
+                  (SELECT COUNT(*) FROM marks m WHERE m.date=l.date) AS marked,
+                  (SELECT feedback FROM writing w WHERE w.date=l.date) AS writing
+           FROM lessons l WHERE l.opened_at IS NOT NULL AND l.created_at > ? ORDER BY l.created_at DESC""", (since,))
+        if r["completed_at"] or r["marked"] or r["feel"]]
+    feels = [r["feel"] for r in rows]
+
+    def marked(rs):
+        words = sum(r["word_count"] or 0 for r in rs)
+        return sum(r["marked"] for r in rs) / words if words else 0
+
+    def quiz(rs):
+        scores = [tuple(map(int, r["quiz_score"].split("/"))) for r in rs if r["quiz_score"]]
+        asked = sum(b for _, b in scores)
+        return (sum(a for a, _ in scores) / asked if asked else None), len(scores)
+
+    def corrections(rs):
+        counts = []
+        for r in rs:
+            try:
+                counts.append(len(json.loads(r["writing"]).get("notes", [])))
+            except Exception:
+                pass
+        return sum(counts) / len(counts) if counts else 0
+
+    first = con.execute("SELECT MIN(created_at) FROM lessons").fetchone()[0] or now_iso()
+    new = idx
+    if _days_since(first) < CALIBRATION_DAYS:
+        if feels[:1] == ["hard"] or (len(rows) >= 2 and marked(rows[:2]) > DOWN_ABOVE):
+            new = idx - 1
+        elif feels[:3].count("easy") >= 2 and "hard" not in feels[:3]:
+            new = idx + 1
+    else:
+        last15 = rows[:15]
+        right, quizzes = quiz(last15)
+        at_level = _days_since(since or (rows[-1]["created_at"] if rows else now_iso()))
+        if feels[:5].count("hard") >= 2 or (len(rows) >= 5 and marked(rows[:5]) > DOWN_ABOVE):
+            new = idx - 1
+        elif (at_level >= LEVELS[idx][3] and len(rows) >= UP_LESSONS and marked(last15) < UP_BELOW
+              and quizzes >= 5 and right >= 0.85 and "hard" not in feels[:15] and corrections(last15) <= 1.5):
+            new = idx + 1
+    new = max(0, min(len(LEVELS) - 1, new))
+    if new != idx:
+        set_state(con, "level", str(new))
+        set_state(con, "level_since", now_iso())
+    return new
+
+
+def feel_note(con):
+    """The learner's own rating of the last rated lesson, to fine-tune the next one."""
+    row = con.execute("SELECT feel FROM lessons WHERE feel IS NOT NULL ORDER BY created_at DESC LIMIT 1").fetchone()
+    return {"hard": " The learner said the last lesson was TOO HARD: make this one clearly easier, shorter lines, fewer new words.",
+            "easy": " The learner said the last lesson was too easy: stretch a little more, but stay within this level."}.get(row["feel"] if row else "", "")
+
+
 def build_lesson_prompt(con, lesson_id=None):
+    level_name, level_desc, level_lines = LEVELS[current_level(con)][:3]
     cfg = config()
     extra = "" if not lesson_id or len(lesson_id) == 10 else \
         " This is a bonus extra episode today: continue where the last one left off, or a few hours later."
@@ -220,10 +322,11 @@ def build_lesson_prompt(con, lesson_id=None):
     else:
         difficulty = f"Learner marked {rate:.0%} of words unknown recently — good level, keep it."
 
+    difficulty += feel_note(con)
     return f"""Write today's lesson ({dt.date.today():%A %d %B %Y}). Lessons so far: {known_count}.
 
-Level: {cfg['level']}. Dialogue: {cfg['lines']} SHORT lines (about 2 minutes). One small scene.{extra}
-Difficulty: {difficulty}
+Level: {level_desc}. Dialogue: {level_lines} SHORT lines. One small scene.{extra}
+Fine-tuning within this level: {difficulty}
 
 Story so far: {summary}
 Recent titles (don't repeat these scenes): {recent or 'none'}
@@ -234,7 +337,7 @@ Words the learner marked as unknown — weave in as review (at least 3 if availa
 
 Character patterns already taught (choose a NEW, common, useful component; prefer one appearing in today's dialogue): {patterns or 'none yet — start with something very common like 人/亻, 口, 氵, 木, 女, 心/忄'}
 Classical lines already used (choose a DIFFERENT one; vary the source text): {wisdom or 'none yet'}
-Grammar notes already covered (pick a new beginner topic): {grammar or 'none yet'}
+Grammar notes already covered (pick a new topic suited to this level): {grammar or 'none yet'}
 Recent writing mistakes to gently target (optional): {mistakes or 'none yet'}
 
 Wáng nǎinai should say the classical line (in its original form) somewhere in the dialogue, naturally, and someone reacts in casual modern Chinese.
@@ -270,6 +373,7 @@ def generate(date=None, force=False):
         lesson, last = None, None
         for _ in range(2):
             try:
+                level = LEVELS[update_level(con)][0]
                 lesson = ask_claude(build_lesson_prompt(con, date), LESSON_SYSTEM, config()["lesson_model"])
                 assert lesson.get("lines") and all(l.get("tokens") for l in lesson["lines"])
                 break
@@ -278,6 +382,7 @@ def generate(date=None, force=False):
         if lesson is None:
             raise RuntimeError(f"lesson generation failed: {last}")
         lesson["date"] = date
+        lesson["level"] = level
         make_audio(lesson, date)  # before saving, so the lesson appears with its audio ready
         lesson_path(date).write_text(json.dumps(lesson, ensure_ascii=False, indent=2))
         t = lesson.get("title", {})

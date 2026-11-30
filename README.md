@@ -85,9 +85,25 @@ casually, and a short explanation of each change.
 ### Your words, and the next lesson
 
 *My words* lists everything you've marked, with its pinyin and the sentence you found it in. Words you're
-practising are worked back into new lessons after 1, 2, 4, 7, 14 and 30 days. Each lesson also adjusts its
-difficulty: if you marked a lot of words recently, the next one is easier; if you marked very few, it's a bit
-harder.
+practising are worked back into new lessons after 1, 2, 4, 7, 14 and 30 days.
+
+### The level moves with you, slowly
+
+Lessons climb a ladder (HSK 1, 1-2, 2, 2-3, 3, 3-4, 4, 5), with longer conversations and new grammar and vocabulary at each
+step. It starts at HSK 1-2 (`start_level` in `config.json`), and it's deliberately slow, because a lesson
+that's too hard is worse than one that's a bit easy.
+
+- **Rate each lesson** at the bottom: 😓 too hard, 👍 just right or 😴 too easy. This is the main signal.
+  How many words you mark only shows that a lesson fits your level, so on its own it never moves you up.
+- **First 3 weeks** (finding your level): two "too easy" out of three lessons moves up a step; one "too hard"
+  moves down a step straight away.
+- **After that, a step takes months.** Moving up needs all of these: 2½–5 months, longer at higher levels, at the level and at least 30
+  lessons worked through; across the last 15, under 7% of words marked, quiz answers at least 85% right, no
+  "too hard" rating, and (if you did the writing) on average no more than 1.5 corrections. Skimmed lessons
+  don't count.
+- **Stepping down is quick:** two "too hard" ratings in five lessons, or over 25% of words marked across 5.
+- Within a level, each lesson is also fine-tuned to your last rating and the words you marked recently. The
+  current level is shown next to the date. The rules are `LEVELS` and `update_level()` in `app/core.py`.
 
 From 7:00 each morning a reminder asks whether you want to open the lesson now, later (it asks again in two
 hours) or not today. **Another one** writes another lesson whenever you want one.
@@ -120,8 +136,8 @@ flowchart LR
   famous, well-attested lines quoted exactly.
 - **Spaced review from your clicks.** A marked word is due again after 1, 2, 4, 7, 14 and then 30 days,
   and is worked into a new scene each time, until you mark it learned.
-- **Adaptive difficulty.** The share of words you marked in recent lessons is passed into the next prompt,
-  aiming for 10–25% new words, which suits a beginner.
+- **A level that moves.** `LEVELS` in `app/core.py` is the ladder and `update_level()` the rules
+  (above); the last rating and the share of words marked recently also fine-tune each lesson.
 - **A continuing story.** Each lesson rewrites a short running summary (at most 120 words), which keeps the
   characters and plot consistent without sending old lessons back to Claude.
 - **Small and local.** The app uses only the Python standard library and a single HTML page. Your words,
@@ -196,7 +212,7 @@ the Mac's voice, so they play instantly. To use another engine, replace `tts/spe
 To learn another language with its own script, or Chinese with different characters, a different city or a
 different level, fork the repo and change:
 
-1. `LESSON_SYSTEM` in `app/core.py`: the characters, setting and level, in plain English. `LESSON_SHAPE` is the
+1. `LESSON_SYSTEM` in `app/core.py`: the characters and setting, in plain English, and `LEVELS` for the level ladder. `LESSON_SHAPE` is the
    JSON each lesson returns, if you want different sections.
 2. The labels in `app/static/index.html` and the reminder in `app/check.py`.
 3. `kokoro_lang` and `kokoro_voices` in `app/core.py` (Kokoro has English, Spanish, French, Hindi, Italian,
