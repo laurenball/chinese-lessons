@@ -30,7 +30,7 @@ DEFAULT_CONFIG = {
     # built-in voices, no setup) or "none". Single words always use the browser's voice.
     "voice": "kokoro",
     "kokoro_lang": "z",
-    "kokoro_voices": {"Xiǎoyǔ": ["zf_xiaobei", 1.0], "Xiaoyu": ["zf_xiaobei", 1.0], "nǎinai": ["zf_xiaoni", 0.9], "nainai": ["zf_xiaoni", 0.9], "Sam": ["zm_yunjian", 1.0]},   # speaker name contains key -> [voice, speed]
+    "kokoro_voices": {"Xiǎoyǔ": ["zf_xiaobei", 1.0], "Xiaoyu": ["zf_xiaobei", 1.0], "nǎinai": ["zf_xiaoni", 0.9], "nainai": ["zf_xiaoni", 0.9], "Sam": ["zf_xiaoxiao", 1.0]},   # speaker name contains key -> [voice, speed]
     "kokoro_default": ["zm_yunyang", 1.0],
     "lesson_model": "",
     "quick_model": "sonnet",     # accuracy matters more than speed for tones
@@ -141,7 +141,7 @@ LESSON_SYSTEM = """You write daily Mandarin Chinese lessons for one adult BEGINN
 Philosophy: the learner is learning to SPEAK and UNDERSTAND. Pinyin is the main way they read. Characters are shown small and are NOT the focus — just gentle exposure, plus one tiny "pattern" per lesson so they slowly learn to recognise how characters are built. Ancient spiritual texts are a source of wonder and meaning, introduced through a character in the story.
 
 The ongoing story (slice of life, keep continuity), set in Chengdu:
-- Sam — a foreigner who just moved to Chengdu, a beginner at Chinese like the learner. Speaks very simple, sometimes slightly wrong Chinese (others gently correct or rephrase). Curious about everything.
+- Sam — a woman (she/her) from abroad who just moved to Chengdu, a beginner at Chinese like the learner. Speaks very simple, sometimes slightly wrong Chinese (others gently correct or rephrase). Curious about everything.
 - 王奶奶 Wáng nǎinai — Sam's neighbour, 70s, does tai chi in the park every morning, drinks tea, loves the classics. She often drops a line from the 道德经, 论语, 庄子, 心经, 易经, 孟子, 六祖坛经 etc. into everyday situations — warmly, sometimes funnily.
 - 小雨 Xiǎoyǔ — her granddaughter, 25, works at a bubble tea shop and does photography. Very casual, modern speech (哈哈, 好吧, 没事, 真的假的, 绝了, 牛, 太…了吧). Teases grandma, explains things to Sam in simple words.
 Scenes: the teahouse in 人民公园, hotpot, buying vegetables, the 文殊院 temple, tai chi, the subway, weather, Sichuan food being too spicy, phones/WeChat, everyday small talk. Use standard Mandarin (putonghua); an occasional Sichuan word (like 巴适) is fine if glossed.

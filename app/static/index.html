@@ -324,7 +324,7 @@ setInterval(() => {
   spPause.textContent = paused ? '▶ Resume' : '⏸ Pause';
 }, 250);
 function pickVoice(speaker = '') {
-  const want = /nǎinai|nainai|奶奶/i.test(speaker) ? /Grandma/ : /xiǎoyǔ|xiaoyu|小雨/i.test(speaker) ? /Tingting|Flo|Shelley|Sandy/ : /^Sam/.test(speaker) ? /Reed|Eddy|Rocko/ : /Tingting/;
+  const want = /nǎinai|nainai|奶奶/i.test(speaker) ? /Grandma/ : /xiǎoyǔ|xiaoyu|小雨/i.test(speaker) ? /Tingting|Flo|Shelley|Sandy/ : /^Sam/.test(speaker) ? /Sandy|Shelley|Flo/ : /Tingting/;
   return voices.find(v => want.test(v.name)) || voices.find(v => /Tingting/.test(v.name)) || voices[0];
 }
 function utter(text, speaker) { const u = new SpeechSynthesisUtterance(text); u.voice = pickVoice(speaker); u.lang = 'zh-CN'; u.rate = S.slow ? 0.65 : 0.9; return u; }
