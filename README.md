@@ -19,8 +19,12 @@ page on your own computer. Your words and progress stay on your Mac. To install 
 I've also built a similar app for learning **Spanish**, focusing on the Argentinian dialect:
 [spanish-lessons](https://github.com/laurenball/spanish-lessons).
 
-There's also a [Miami edition](https://github.com/laurenball/spanish-lessons-miami) of the Spanish app, for a beginner
-who has just moved to Miami.
+There are also two city editions of the Spanish app: a [Miami edition](https://github.com/laurenball/spanish-lessons-miami)
+for a beginner who has just moved to Miami, and a [New York edition](https://github.com/laurenball/spanish-lessons-nyc)
+for an intermediate learner who has just moved to New York.
+
+For Spanish speakers, there's also [Português do dia](https://github.com/laurenball/portugues-lecciones), for a
+beginner learning Brazilian Portuguese as it's spoken in Rio de Janeiro.
 
 ---
 
