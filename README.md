@@ -90,6 +90,9 @@ The reminder appears at 7:00 if your Mac is on. If it's off or asleep then, the 
 half an hour of you starting to use it, at any time until 22:00. It asks whether you want to open the lesson
 now, later (it asks again in two hours) or not today. Once you've opened the day's lesson, it stops asking.
 
+If you didn't open the last lesson, no new one is written the next day: the reminder offers that
+lesson again, so you never fall behind with a pile of unread lessons.
+
 <img src="docs/screenshots/reminder.png" width="420" alt="The morning reminder: Chinese, 早上好 zǎoshang hǎo! Today's conversation is ready: 买外套 · Buying a Coat. Shall we? with buttons Not today, Later and 好! Let's go">
 
 ### The conversation
